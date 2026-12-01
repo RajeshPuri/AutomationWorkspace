@@ -1,0 +1,10 @@
+sku,category,wholesale_price_npr,retail_price_npr,sizes,colors,stock_status,bundle_eligible
+USG001,undergarments,450,950,S,M,L,XL,black,white,in_stock,false
+USG002,undergarments,500,1050,S,M,L,XL,black,white,in_stock,false
+TC001,thermocoat,1200,2400,M,L,XL,red,navy,in_stock,false
+TC002,thermocoat,1300,2600,M,L,XL,green,blue,in_stock,false
+PJ001,pajama,800,1600,S,M,L,XL,blue,green,in_stock,false
+PJ002,pajama,850,1700,S,M,L,XL,navy,maroon,in_stock,false
+USG003,undergarments,400,850,S,M,L,black,in_stock,false
+TC003,thermocoat,1100,2200,L,XL,black,in_stock,false
+PJ003,pajama,750,1500,S,M,L,XL,gray,in_stock,false

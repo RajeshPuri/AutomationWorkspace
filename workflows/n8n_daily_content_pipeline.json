@@ -1,0 +1,268 @@
+{
+  "name": "n8n Daily Content Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "cronExpression": "0 9 * * 1"
+      },
+      "name": "Daily Schedule (9 AM Mondays)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "searchTerm": "नेपाल अंडरगारमेंट्स ट्रेंड 2024",
+        "count": 5,
+        "language": "nepali"
+      },
+      "name": "Research Topic Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300],
+      "parameters": {
+        "functionCode": "// Pre-fill topic research results for the day\\nreturn items;"
+      }
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet-20240620",
+        "systemPrompt": "You are a native Nepali social media marketing expert for an online retail business selling undergarments, thermocoats, and pajamas from Nepal. Generate natural, engaging Nepali social media copy following the Nepali Content System template. Create 3 variants: one for Facebook/Instagram, one for TikTok, and one for WhatsApp/Viber broadcast. Always include: hook, product description with comfort callout, size/fit callout, combo/bundle angle, WhatsApp/Viber CTA, and policy/stock disclaimer. Do not make exaggerated claims. Keep it platform-safe. Output in Devnagari script only.",
+        "prompt": "{{$json[\"product_data\"] | toString}}",
+        "temperature": 0.7,
+        "maxTokens": 1000
+      },
+      "name": "Anthropic Claude API",
+      "type": "n8n-nodes-base.anthropic",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "anthropicApi": {
+          "id": "1",
+          "name": "Anthropic API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Spreadsheet",
+        "operation": "append",
+        "spreadsheetId": "",
+        "sheetName": "Daily Content Log",
+        "values": [
+          "={{$now}}",
+          "={{$node[\"Anthropic Claude API\"].json[\"output\"]}}",
+          "={{$json[\"sku\"]}}",
+          "={{$json[\"category\"]}}"
+        ]
+      },
+      "name": "Google Sheets Queue Logging",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [850, 300],
+      "credentials": {
+        "googleSheets": {
+          "id": "1",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "requestType": "post",
+        "url": "https://graph.facebook.com/v18.0/${facebookPageId}/feed",
+        "queryParameters": [
+          {
+            "name": "message",
+            "value": "={{$node[\"Anthropic Claude API\"].json[\"output\"]}}"
+          },
+          {
+            "name": "link",
+            "value": "https://your-shop.com/product/{{$json[\"sku\"]}}"
+          },
+          {
+            "name": "picture",
+            "value": "https://your-shop.com/image/{{$json[\"sku\"]}}.jpg"
+          },
+          {
+            "name": "published",
+            "value": "true"
+          },
+          {
+            "name": "access_token",
+            "value": "{{$env.FB_PAGE_ACCESS_TOKEN}}"
+          }
+        ],
+        "options": {}
+      },
+      "name": "Facebook/Instagram Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1050, 200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "1",
+          "name": "HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "requestType": "post",
+        "url": "https://tiktokcontentapi.com/v1/publish",
+        "queryParameters": [
+          {
+            "name": "title",
+            "value": "={{$node[\"Anthropic Claude API\"].json[\"output\"]}}"
+          },
+          {
+            "name": "product_sku",
+            "value": "={{$json[\"sku\"]}}"
+          },
+          {
+            "name": "access_token",
+            "value": "{{$env.TIKTOK_ACCESS_TOKEN}}"
+          }
+        ],
+        "options": {}
+      },
+      "name": "TikTok Content Posting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1050, 350],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2",
+          "name": "HTTP Header Auth (TikTok)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "errorBehavior": "continue",
+        "conditions": {},
+        "stopOnError": false
+      },
+      "name": "Error Handler Branch",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1250, 300],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$node[\"Facebook/Instagram Publish\"].json[\"status\"]}}",
+              "operation": "equal",
+              "value2": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "={{$node[\"Anthropic Claude API\"].json[\"output\"]}}",
+        "subject": "n8n Content Pipeline Error",
+        "toEmail": "admin@nepalapparel.local"
+      },
+      "name": "Error Notification",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1450, 300]
+    }
+  ],
+  "connections": {
+    "Daily Schedule (9 AM Mondays)": {
+      "main": [
+        [
+          {
+            "node": "Research Topic Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Topic Input": {
+      "main": [
+        [
+          {
+            "node": "Anthropic Claude API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Claude API": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Queue Logging",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Queue Logging": {
+      "main": [
+        [
+          {
+            "node": "Facebook/Instagram Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook/Instagram Publish": {
+      "main": [
+        [
+          {
+            "node": "TikTok Content Posting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook/Instagram Publish": {
+      "main": [
+        [
+          {
+            "node": "Error Handler Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok Content Posting": {
+      "main": [
+        [
+          {
+            "node": "Error Handler Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler Branch": {
+      "main": [
+        [
+          {
+            "node": "Error Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionTimeout": 3600
+  }
+}
