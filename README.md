@@ -1,1 +1,360 @@
-# AutomationWorkspace
+# Nepal Apparel Automation Workspace
+
+## 📌 Project Overview
+
+A complete local automation workspace for running daily AI-assisted research, Nepali content generation, and n8n workflow automation for an online retail business selling undergarments, thermocoats, and pajamas (PJ) sourced from a friend's wholesale shop in Nepal.
+
+This project contains:
+- **n8n workflow automation** (self-hosted via Docker)
+- **Nepali content generation** prompt templates
+- **Product catalog** with pricing, sizes, colors
+- **Backup scripts** for n8n data protection
+- **Automation pipeline** from research to social media posting
+
+---
+
+## ⚠️ Prerequisites (Must Install Before Setup)
+
+### System Requirements
+- **Docker** and **Docker Compose** (v2 recommended)
+- **Node.js** (v18+ or v20+)
+- **Python 3** (for catalog and scripts)
+- **OpenCode** (optional, for AI-assisted development)
+- **Git** (for version control)
+
+### Install Prerequisites
+
+#### On Ubuntu/Debian:
+```bash
+# Docker
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-plugin
+
+# Node.js
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Python 3
+sudo apt-get install -y python3 python3-pip
+
+# Git
+sudo apt-get install -y git
+```
+
+#### On macOS:
+```bash
+# Using Homebrew
+brew install docker docker-compose node python git
+```
+
+#### Verify Installations
+```bash
+docker --version
+docker compose version
+node --version
+python3 --version
+git --version
+```
+
+---
+
+## 🛠️ Step-by-Step Setup Guide
+
+### Step 1: Clone the Repository
+```bash
+git clone https://github.com/RajeshPuri/AutomationWorkspace.git
+cd AutomationWorkspace
+# Or using the SSH URL:
+# git clone git@github.com:RajeshPuri/AutomationWorkspace.git
+```
+
+### Step 2: Run Environment Setup Script
+```bash
+bash scripts/setup_env.sh
+```
+
+**What this script does:**
+- Validates required CLI tools (docker, docker-compose, node, python3, opencode)
+- Creates required directories (scripts, prompts, data, workflows, local-files)
+- Copies `.env.example` to `.env` if `.env` doesn't exist
+- Creates `data/catalog_template.csv` if missing
+- Creates `prompts/nepali_content_system.md` if missing
+- Creates `workflows/n8n_daily_content_pipeline.json` if missing
+
+**Important:** After the script runs, edit the generated `.env` file and add your API keys (see Step 4).
+
+### Step 3: Start n8n with Docker Compose
+```bash
+docker compose up -d
+```
+
+This will start two services:
+- **n8n** (port 5678) - The workflow automation engine
+- **PostgreSQL** (port 5432) - The n8n database
+
+**Access n8n:** Open your browser at `http://localhost:5678`
+
+### Step 4: Add Required API Keys
+
+Edit the `.env` file and add these keys:
+
+```env
+# Required API Keys
+
+# n8n Encryption Key (already set by setup script)
+N8N_ENCRYPTION_KEY=change-this-to-a-secure-random-string
+
+# Anthropic Claude API (for Nepali content generation)
+ANTHROPIC_API_KEY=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
+
+# Meta Graph API (Facebook/Instagram posting)
+FB_PAGE_ACCESS_TOKEN=your_facebook_page_token_here
+
+# TikTok Content Posting API
+TIKTOK_ACCESS_TOKEN=your_tiktok_content_api_token_here
+
+# Database (already configured by docker-compose, don't change unless needed)
+DB_POSTGRESDB_HOST=db
+DB_POSTGRESDB_PORT=5432
+DB_POSTGRESDB_DATABASE=n8n
+DB_POSTGRESDB_USER=n8n
+DB_POSTGRESDB_PASSWORD=n8n
+```
+
+**How to get these keys:**
+
+1. **Anthropic API Key:** Get from Anthropic's website (you already have: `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`)
+
+2. **Facebook Page Access Token:**
+   - Go to: `https://developers.facebook.com/`
+   - Select your Page → Generate Token
+   - Grant permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`
+   - Use the token in `FB_PAGE_ACCESS_TOKEN`
+
+3. **TikTok Content Posting API Token:**
+   - Register at: https://developers.tiktok.com/
+   - Create an app → Get Content Posting API access
+   - Configure permissions for video publishing
+   - Use the token in `TIKTOK_ACCESS_TOKEN`
+
+### Step 4: Import the n8n Workflow
+
+1. Open n8n at `http://localhost:5678`
+2. Click **Workflows** in the left sidebar
+3. Click **Import** (top-right button with up-arrow icon)
+4. Select **Import from File**
+5. Choose: `workflows/n8n_daily_content_pipeline.json`
+6. Click **Import**
+
+The workflow will now appear in your n8n workflows list.
+
+### Step 5: Configure n8n Connections
+
+After importing the workflow, configure these connections in n8n:
+
+#### Google Sheets Connection
+1. Click **Settings** (gear icon) → **Connections**
+2. Click **New Connection**
+3. Search for **"Google Sheets"** and select it
+4. Follow the OAuth flow to authorize with your Google account
+5. Create a Google Spreadsheet named: **"Daily Content Log"**
+6. The workflow appends rows with these columns:
+   - Column A: Date (timestamp)
+   - Column B: Content Output (Nepali text generated by Claude)
+   - Column C: SKU (product SKU)
+   - Column D: Category (undergarments/thermocoat/pajama)
+
+#### Anthropic Claude API Credential
+1. Click **Settings** → **Credentials**
+2. Click **New Credential**
+3. Search for **"Anthropic"** and select it
+4. Enter a name: `"Nepal Apparel Claude"`
+5. **API Key:** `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`
+6. Save the credential
+
+#### Meta Graph API (Facebook/Instagram)
+1. Click **Settings** → **Connections**
+2. Click **New Connection**
+3. Use **"HTTP Request"** connection type
+4. Enter a name: `"Meta Graph API"`
+5. **Base URL:** `https://graph.facebook.com/v18.0`
+6. Add authorization:
+   - Type: **Header Auth**
+   - Header: `Authorization`
+   - Value: `Bearer {{ $env.FB_PAGE_ACCESS_TOKEN }}`
+7. Save the connection
+
+#### TikTok Content Posting API
+1. Click **Settings** → **Connections**
+2. Click **New Connection**
+3. Use **"HTTP Request"** connection type
+4. Enter a name: `"TikTok Content API"`
+5. **Base URL:** `https://tiktokcontentapi.com/v1`
+6. Add authorization:
+   - Type: **Header Auth**
+   - Header: `Authorization`
+   - Value: `Bearer {{ $env.TIKTOK_ACCESS_TOKEN }}`
+7. Save the connection
+
+### Step 6: Test the Workflow
+
+1. In n8n, find the workflow **"n8n Daily Content Pipeline"**
+2. Click **Execute Workflow** (play triangle icon)
+3. Wait for it to run (may take 30-60 seconds)
+4. Check the **Google Sheets** node output - should show "OK"
+5. Check the **Google Sheet** - a new row should have been appended
+6. Check for any error messages in the Facebook/Instagram or TikTok nodes
+
+### Step 7: Verify Daily Workflow Operation
+
+The workflow is configured to run **every Monday at 9 AM** (cron: `0 9 * * 1`):
+
+- **Schedule Trigger** → Every Monday 9 AM
+- **Research Topic Input** → Pre-sets Nepali apparel search terms
+- **Anthropic Claude API** → Generates Nepali social media content using your prompt template
+- **Google Sheets Queue Logging** → Appends content to the "Daily Content Log" spreadsheet
+- **Facebook/Instagram Publish** → Posts to Meta Graph API
+- **TikTok Content Posting** → Posts to TikTok Content API
+- **Error Handler Branch** → If any step fails, triggers error handling
+- **Error Notification** → Sends email to admin@nepalapparel.local with error details
+
+---
+
+## 📁 Project Structure
+
+```
+~/mycode/automation/
+├── .env                    # Environment variables (API keys) - CREATE THIS
+├── .env.example            # Template for .env (included)
+├── docker-compose.yml      # n8n + PostgreSQL Docker configuration
+├── data/
+│   └── catalog_template.csv # 9-row SKU catalog (undergarments, thermocoats, pajamas)
+├── prompts/
+│   └── nepali_content_system.md  # Reusable prompt template for Nepali social copy
+├── scripts/
+│   ├── setup_env.sh        # Bootstrap & validation (set -euo pipefail)
+│   └── backup_n8n.sh       # Dated n8n + local-files backup script
+├── workflows/
+│   └── n8n_daily_content_pipeline.json  # n8n workflow (Schedule → Claude → Sheets → Meta/TikTok)
+├── backups/                # Dated backup archives (created by backup_n8n.sh)
+├── local-files/            # Local files storage for n8n
+└── README.md               # This file (you are here)
+```
+
+---
+
+## 🔄 Daily Workflow Operation
+
+### How the n8n Workflow Runs
+
+| Trigger | Frequency |
+|---|---|
+| **Cron Schedule** | Every Monday at 9:00 AM (`0 9 * * 1`) |
+| **Manual Execution** | Click "Execute Workflow" in n8n UI |
+
+### Workflow Node Sequence
+
+```
+1. Cron Trigger (0 9 * * 1)
+       ↓
+2. Research Topic Input (pre-sets search terms)
+       ↓
+3. Anthropic Claude API (generates Nepali content)
+       ↓
+4. Google Sheets Queue Logging (appends row to spreadsheet)
+       ↓
+5. Facebook/Instagram Publish (POST to Graph API)
+       ↓
+6. TikTok Content Posting (POST to TikTok API)
+       ↓
+7. Error Handler Branch (IF failure → continue)
+       ↓
+8. Error Notification (email alert to admin)
+```
+
+### What Happens Each Run
+
+1. **Schedule Trigger** fires every Monday at 9 AM
+2. **Research Topic Input** sets predefined search terms for Nepali apparel trends
+3. **Anthropic Claude API** generates Nepali social media copy using your `nepali_content_system.md` prompt template
+4. **Google Sheets** logs the timestamp, content, SKU, and category
+5. **Facebook/Instagram** posts the content to your Facebook Page
+6. **TikTok** posts the content to your TikTok account
+7. If any step fails, the **Error Handler** triggers and sends an email notification
+
+---
+
+## 🛡️ Policy Guardrails & Compliance
+
+### Meta & TikTok Ad/Content Safety (Undergarments)
+
+- ✅ **Never use sexually suggestive language, body-shaming hooks, or explicit anatomical descriptions**
+- ✅ **Focus strictly on fabric quality (breathable cotton, soft elastic, sweat-absorbent), fit, stitching durability, and everyday comfort**
+- ✅ **No unverified claims** - Do not invent medical/health benefits or fake customer counts
+- ✅ **Clear customer policies**:
+  - **Cash on Delivery (COD):** Mention All-Nepal delivery with COD available
+  - **Hygiene & Exchange Policy:** Never promise returns/exchanges on undergarments (hygiene policy). For thermocoats and pajamas, mention size exchange availability if unused/unwashed with tags intact
+  - **Bundle Strategy:** For low-ticket undergarments, emphasize 3-piece or 5-piece combo packs
+
+### Daily Approval Gate
+
+- The workflow includes an **Error Handler branch** that catches failed posts
+- **Unverified claims or out-of-stock SKUs are not published automatically**
+- Manual gate needed for **Draft → Approved → Posted** review before content goes live
+
+### Platform Constraints
+
+- **Meta Graph API:** Includes draft/inbox fallback when direct public posting scopes are restricted
+- **TikTok Content Posting API:** Constraints around adult content, repetitive content, and misleading metadata
+- **All content generated in Devnagari script** (Nepali) with natural, conversational language
+- **Max 2 emojis** in any post copy
+- **No ALL CAPS** in hook text
+
+---
+
+## 🆘 Troubleshooting
+
+### Common Issues & Fixes
+
+| Problem | Solution |
+|---|---|
+| **n8n won't start** | Ensure Docker is running: `docker info` | Check disk space: `df -h` |
+| **Claude API "Authentication Failed"** | Verify API key in `.env` and n8n credential | Check key hasn't expired |
+| **Google Sheets "Invalid Range"** | Delete and re-create the Google Sheets connection | Ensure sheet has correct column headers |
+| **Meta "Invalid Token"** | Generate a new Facebook Page Access Token | Ensure token has `pages_manage_ads` permission |
+| **TikTok "Access Denied"** | Generate new TikTok API token | Check token scope includes video publishing |
+| **Workflow runs but no posts** | Verify Facebook Page ID in workflow | Check TikTok Business Account is linked |
+| **Backup script fails** | Ensure Docker volumes exist | Run `bash scripts/backup_n8n.sh` manually |
+| **.env not being read** | Re-run `bash scripts/setup_env.sh` | Check file permissions |
+
+### Getting Help
+
+- **n8n Documentation:** https://docs.n8n.io/
+- **Anthropic API Docs:** https://docs.anthropic.com/
+- **This Project:** Open issues on GitHub: `RajeshPuri/AutomationWorkspace`
+
+---
+
+## 📞 Contact & Support
+
+- **Project Owner:** RajeshPuri
+- **GitHub Repository:** https://github.com/RajeshPuri/AutomationWorkspace
+- **n8n Instance:** http://localhost:5678 (after setup)
+- **Email:** admin@nepalapparel.local (for error notifications)
+
+---
+
+## 📜 License
+
+This project is for personal/educational use for Nepal apparel retail automation.
+
+---
+
+## 🙏 Acknowledgments
+
+- **n8n** for the workflow automation platform
+- **Anthropic Claude** for Nepali content generation
+- **OpenArt** for media generation capabilities
+- **Facebook/Meta** for Graph API access
+- **TikTok** for Content Posting API
+- **Nepali language and culture** for content authenticity
